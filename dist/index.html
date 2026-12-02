@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Descubra atividades, conheça grupos e consulte as condições de acesso antes de participar.">
+  <meta name="theme-color" content="#163e35">
+  <title>Ponto em Comum</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Pular para o conteúdo</a>
+  <header class="site-header">
+    <div class="header-inner wrap">
+      <a href="#descobrir" class="brand" aria-label="Ponto em Comum, página inicial">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span>Ponto em<br><strong>Comum</strong></span>
+      </a>
+      <nav class="navigation" aria-label="Navegação principal">
+        <a href="#descobrir" data-route="descobrir"><span aria-hidden="true">◈</span> Descobrir</a>
+        <a href="#mapa" data-route="mapa"><span aria-hidden="true">⌖</span> Mapa</a>
+        <a href="#comunidade" data-route="comunidade"><span aria-hidden="true">◎</span> Comunidade</a>
+        <a href="#salvos" data-route="salvos"><span aria-hidden="true">♡</span> Salvos</a>
+      </nav>
+      <div class="header-actions">
+        <button class="icon-button settings" data-action="settings" aria-label="Preferências de acessibilidade" title="Preferências de acessibilidade">Aa</button>
+        <a href="#perfil" class="avatar" data-route="perfil" aria-label="Meu perfil" title="Meu perfil">P</a>
+      </div>
+    </div>
+  </header>
+  <main id="main" class="wrap" tabindex="-1"></main>
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <a class="brand" href="#descobrir"><span class="brand-mark" aria-hidden="true"></span><span>Ponto em <strong>Comum</strong></span></a>
+      <span>Projeto do Hackathon · Desafio 6</span>
+      <button class="text-button" data-action="about">Sobre a demonstração</button>
+    </div>
+  </footer>
+  <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
+  <div class="toast" role="status" aria-live="polite"></div>
+  <noscript><p class="wrap">Ative o JavaScript para explorar a demonstração e usar os filtros.</p></noscript>
+</body>
+</html>
