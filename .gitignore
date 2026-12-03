@@ -5,3 +5,6 @@ data/
 !.env.example
 *.sqlite
 *.sqlite-*
+__pycache__/
+*.py[cod]
+.venv/

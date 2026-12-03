@@ -4,15 +4,19 @@ Comunidade para descobrir atividades, iniciativas e condições de acesso em Pal
 
 ## Terminal
 
-Com Node.js 24 instalado, execute na raiz do projeto:
+Com Python 3.12 instalado, execute na raiz do projeto:
 
-    node server.mjs
+    python server.py
 
-Abra http://localhost:4173. O SQLite é criado em data/pertencer.sqlite. Para rodar a suíte, execute node --test.
+Abra http://127.0.0.1:4173. O backend usa a biblioteca padrão do Python. O SQLite fica em data/pertencer.sqlite e aceita o banco usado na versão anterior, incluindo contas e sessões ativas.
+
+Para rodar a suíte:
+
+    python -m unittest discover -s tests -v
 
 ## Render
 
-Conecte o repositório ao Render e importe render.yaml como Blueprint. A configuração executa os testes antes de iniciar o serviço e usa /healthz para verificar a disponibilidade.
+Conecte o repositório ao Render e importe render.yaml como Blueprint. A configuração usa Python 3.12, executa os testes antes de iniciar o serviço e usa /healthz para verificar a disponibilidade.
 
 O Blueprint usa plano Starter e disco persistente de 1 GB, ambos cobrados pelo Render quando provisionados. O disco mantém o SQLite em /var/data/pertencer.sqlite entre reinícios e deploys. O serviço usa uma instância. O Render fornece PORT.
 
@@ -35,6 +39,6 @@ A aba Doações permite anunciar equipamentos gratuitos com categoria, estado de
 
 ## Estrutura
 
-- dist contém o aplicativo web e os catálogos com fontes.
-- worker contém a API, a autenticação e a persistência SQLite.
+- dist contém o aplicativo web e os catálogos JSON com fontes.
+- backend contém a API Python, a autenticação e as migrações SQLite.
 - tests verifica cadastro, sessão, participação e avaliações.
