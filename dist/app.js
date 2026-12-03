@@ -1,449 +1,374 @@
-'use strict';
+import { h, avatar, neura, empty, section, pageTitle, options, formatDate, normalize, tags } from './ui.js';
+import { catalogo } from './catalogo.js';
+import { recursos } from './recursos.js';
+import { authView, profileView } from './perfil.js';
+import { directoryView, recordDetails, mapView } from './diretorio.js';
+import { button, clubsView, clubView, forumView, postsView, signIn, topics } from './social.js';
 
-const events = [
-  { id: 'ceramica', name: 'Cerâmica sem pressa', type: 'Cultura', place: 'atelie', image: 'clay', date: 'Sáb., 5 dez. · 10h', audience: 'Adultos · até 10 pessoas · gratuito', tags: ['Entrada sem degrau', 'Ambiente tranquilo', 'Instruções escritas'], description: 'Encontro para experimentar a modelagem em argila, com instruções em etapas e liberdade para fazer pausas.', session: 'Sem música durante a oficina. A atividade pode ser feita sentada. Instruções escritas disponíveis.', group: 'criativos' },
-  { id: 'esporte', name: 'Esporte no parque', type: 'Esporte', place: 'quadra', image: 'sport', date: 'Dom., 6 dez. · 9h', audience: 'A partir de 16 anos · gratuito', tags: ['Entrada sem degrau', 'Banheiro acessível'], description: 'Uma manhã de jogos cooperativos com regras ajustáveis e rodadas curtas. A equipe combina as adaptações com o grupo antes de cada jogo.', session: 'Quadra aberta, com som da rua e pausas entre as rodadas. Familiares podem acompanhar.', group: 'movimento' },
-  { id: 'leitura', name: 'Clube de leitura de sábado', type: 'Convivência', place: 'biblioteca', image: 'books', date: 'Sáb., 12 dez. · 15h', audience: 'Adultos · até 12 pessoas · gratuito', tags: ['Ambiente tranquilo', 'Instruções escritas'], description: 'Uma leitura curta abre a conversa. É possível ouvir, falar ou contribuir por escrito durante o encontro.', session: 'Sala reservada, luz indireta e horários de pausa combinados. O resumo do texto é disponibilizado antes do encontro.', group: 'leitores' }
-];
+const main = document.querySelector('main'), modal = document.querySelector('dialog'), nav = document.querySelector('nav');
+const status = document.querySelector('#status');
+const dirs = {eventos:'event',projetos:'project',apoio:'support',oportunidades:'opportunity'};
+const records = {event:catalogo.events,project:catalogo.projects,support:recursos.support,opportunity:recursos.opportunities};
+const state = {user:null, moderator:false, clubs:[], posts:[], members:[], places:[], reviews:[], filters:{}, route:'inicio', param:'', notices:[]};
+const deviceKey='pertencer-ui';
+let settings={};
+try { settings=JSON.parse(localStorage.getItem(deviceKey)||'{}'); } catch {}
+let pending=0, toastTimer, trigger, activeRecord;
 
-const places = [
-  { id: 'atelie', name: 'Ateliê do Bairro', area: 'Vila Mariana', x: 59, y: 69, physical: 'Entrada sem degrau e mesas em duas alturas. Banheiro acessível ainda não informado.', sensory: 'Sala sem música durante a oficina. Há um pátio para pausas.', safety: 'Equipe de apoio presente durante a atividade.' },
-  { id: 'quadra', name: 'Quadra do Bosque', area: 'Pinheiros', x: 23, y: 47, physical: 'Acesso por rampa e banheiro acessível junto à entrada. Piso regular até a quadra.', sensory: 'Espaço aberto e iluminado pelo sol, com ruído variável de rua e de outras atividades.', safety: 'Quadra demarcada, com pausas para água e área lateral de descanso.' },
-  { id: 'biblioteca', name: 'Biblioteca da Praça', area: 'Santana', x: 68, y: 23, physical: 'Porta larga e elevador até a sala. Medidas das portas internas ainda não informadas.', sensory: 'Sala reservada com luz indireta. Circulação mais movimentada no saguão.', safety: 'Balcão de atendimento próximo à entrada.' }
-];
-
-const groups = [
-  { id: 'criativos', name: 'Mãos Criativas', label: 'Cultura', desc: 'Cerâmica, desenho e outras formas de criar em grupo, cada pessoa no seu ritmo.' },
-  { id: 'movimento', name: 'Movimento Junto', label: 'Esporte', desc: 'Jogos, movimento e adaptações combinadas com quem está participando.' },
-  { id: 'leitores', name: 'Leitura em Roda', label: 'Convivência', desc: 'Encontros para ouvir, conversar ou compartilhar uma leitura por escrito.' }
-];
-
-const samplePosts = [
-  { id: 'exemplo1', author: 'Leitura em Roda · exemplo', body: 'Nos encontros, deixamos algumas cadeiras perto da porta para quem prefere fazer pausas. Que outras condições ajudam você a decidir se vai a uma atividade?' },
-  { id: 'exemplo2', author: 'Mãos Criativas · exemplo', body: 'Que tal uma pequena lista de materiais e etapas antes da oficina? Vamos experimentar isso no próximo encontro fictício.' }
-];
-
-const KEY = 'ponto-em-comum-demo-v1';
-const fresh = { saved: [], interest: [], joined: [], places: [], notes: [], posts: [], replies: [], reports: [], blocked: [], profile: {}, preferences: {} };
-let data = structuredClone(fresh);
-try { data = { ...data, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch {}
-let storageReady = true;
-const main = document.querySelector('main');
-const dialog = document.querySelector('dialog');
-const statusBox = document.querySelector('.toast');
-const filters = { search: '', type: '', access: '' };
-const routes = ['descobrir', 'mapa', 'comunidade', 'salvos', 'perfil'];
-let page = 'descobrir';
-let currentPlace = 'atelie';
-let toastTimer;
-let dialogTrigger;
-let afterClose;
-
-function save(message) {
-  try { localStorage.setItem(KEY, JSON.stringify(data)); } catch { storageReady = false; }
-  applyPreferences();
-  announce(message + (storageReady ? '' : ' O navegador permite manter as alterações apenas enquanto esta aba estiver aberta.'));
+async function api(path, method='GET', data) {
+  const response=await fetch('/api/'+path,{method, ...(method==='GET'?{}:{headers:{'Content-Type':'application/json'},body:JSON.stringify(data||{})})});
+  const parsed=await response.json().catch(()=>({}));
+  if (!response.ok) throw new Error(parsed.error||'O serviço não respondeu. Tente novamente.');
+  return parsed;
 }
 
-function announce(message) {
-  clearTimeout(toastTimer);
-  statusBox.textContent = message;
-  toastTimer = setTimeout(() => { statusBox.textContent = ''; }, 4500);
+function toast(message) {
+  clearTimeout(toastTimer); status.textContent=message;
+  toastTimer=setTimeout(()=>{status.textContent='';},4700);
 }
 
-function safe(value = '') {
-  return String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
-}
-
-function normalize(value) {
-  return value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim();
-}
-
-function tagList(values) {
-  return '<div class="tags">' + values.map(value => '<span class="tag">' + safe(value) + '</span>').join('') + '</div>';
-}
-
-function heading(title, copy) {
-  return '<div class="page-head"><h1>' + title + '</h1><p>' + copy + '</p></div>';
-}
-
-function demoNote() {
-  return '<p class="demo-note"><strong>Demonstração do Hackathon.</strong> As atividades, os locais e os perfis são fictícios. As interações ficam neste navegador.</p>';
-}
-
-function activityCard(event) {
-  const place = places.find(item => item.id === event.place);
-  const isSaved = data.saved.includes(event.id);
-  return '<article class="card"><div class="card-top"><div class="card-photo ' + event.image + '" aria-hidden="true"></div>' +
-    '<button type="button" class="icon-button save" data-action="save" data-id="' + event.id + '" aria-label="Salvar ' + safe(event.name) + '" aria-pressed="' + isSaved + '"><span aria-hidden="true">' + (isSaved ? '♥' : '♡') + '</span></button></div>' +
-    '<div class="card-body"><p class="category">' + event.type + '</p><h3>' + event.name + '</h3>' +
-    '<p class="muted">' + event.date + '<br>' + place.area + ' · São Paulo</p>' + tagList(event.tags) +
-    '<div class="actions"><button class="button secondary" data-action="event" data-id="' + event.id + '" aria-label="Ver detalhes de ' + event.name + '">Ver detalhes</button></div></div></article>';
-}
-
-function discovery() {
-  main.innerHTML = '<section class="hero" aria-labelledby="hero-title"><div class="hero-copy">' +
-    '<p class="eyebrow">Comunidade inclusiva</p><h1 id="hero-title">Seu próximo<br>encontro <em>começa aqui.</em></h1>' +
-    '<p>Descubra atividades, encontre pessoas com interesses em comum e saiba como é o espaço antes de ir.</p>' +
-    '<button class="button light" data-action="explore">Explorar atividades</button></div><div class="hero-photo" aria-hidden="true"></div></section>' +
-    '<section id="atividades" aria-labelledby="activity-title"><div class="section-head"><div><h2 id="activity-title" tabindex="-1">Atividades para descobrir</h2>' +
-    '<p>Escolha o que gosta e as condições que importam para você.</p></div><span class="location">⌖ São Paulo, SP</span></div>' +
-    '<form id="filters" class="filters" role="search" aria-label="Filtrar atividades"><div class="filter-grid">' +
-    '<label class="field">Buscar atividade<input type="search" name="search" placeholder="Ex.: cerâmica ou leitura" value="' + safe(filters.search) + '"></label>' +
-    '<label class="field">Interesse<select name="type"><option value="">Todos os interesses</option>' + options(['Cultura', 'Esporte', 'Convivência'], filters.type) + '</select></label>' +
-    '<label class="field">Condição de acesso<select name="access"><option value="">Todas as condições</option>' + options(['Entrada sem degrau', 'Ambiente tranquilo', 'Banheiro acessível', 'Instruções escritas'], filters.access) + '</select></label></div></form>' +
-    '<div class="results-meta"><p id="result-count" role="status"></p><button class="text-button" data-action="reset" hidden>Limpar filtros</button></div><div id="results" class="cards"></div></section>' + demoNote();
-  renderResults();
-}
-
-function options(values, selected) {
-  return values.map(value => '<option' + (value === selected ? ' selected' : '') + '>' + safe(value) + '</option>').join('');
-}
-
-function renderResults() {
-  const term = normalize(filters.search);
-  const matches = events.filter(event => {
-    const place = places.find(item => item.id === event.place);
-    const treatment = [event.name, event.type, place.name, place.area, ...event.tags].join(' ');
-    return (!term || normalize(treatment).includes(term)) &&
-      (!filters.type || filters.type === event.type) &&
-      (!filters.access || event.tags.includes(filters.access));
-  });
-  main.querySelector('#result-count').textContent = matches.length === 1 ? '1 atividade encontrada' : matches.length + ' atividades encontradas';
-  main.querySelector('[data-action="reset"]').hidden = !Object.values(filters).some(Boolean);
-  main.querySelector('#results').innerHTML = matches.length ? matches.map(activityCard).join('') :
-    '<div class="panel empty"><h3>Nenhuma atividade corresponde aos filtros</h3><p>Tente buscar por outro interesse ou condição de acesso.</p></div>';
-}
-
-function savedPage() {
-  const matches = events.filter(event => data.saved.includes(event.id) || data.interest.includes(event.id));
-  main.innerHTML = heading('Atividades salvas', 'Reveja favoritos e atividades em que você demonstrou interesse.') +
-    (matches.length ? '<div class="cards">' + matches.map(activityCard).join('') + '</div>' :
-    '<div class="panel empty"><h2>Sua lista está vazia</h2><p>Use o coração nas atividades que deseja rever.</p><a class="button" href="#descobrir">Descobrir atividades</a></div>') + demoNote();
-}
-
-function facts(place) {
-  const entries = [
-    ['Acesso físico', place.physical],
-    ['Ambiente sensorial', place.sensory],
-    ['Estrutura e apoio', place.safety]
-  ];
-  return '<dl class="facts">' + entries.map(([label, value]) => '<div><dt>' + label + '</dt><dd>' + safe(value || 'Ainda não informado.') + '</dd></div>').join('') + '</dl>';
-}
-
-function mapPage() {
-  const allPlaces = [...places, ...data.places];
-  const selected = allPlaces.find(item => item.id === currentPlace) || allPlaces[0];
-  currentPlace = selected.id;
-  const notes = data.notes.filter(note => note.place === selected.id);
-  const markers = places.map((item, index) => '<button class="map-pin" style="left:' + item.x + '%;top:' + item.y + '%" data-action="place" data-id="' + item.id + '" aria-label="Local ' + (index + 1) + ', ' + item.name + '" aria-pressed="' + (selected.id === item.id) + '">' + (index + 1) + '</button>').join('');
-  const placeList = allPlaces.map((item, index) => '<li class="place-item' + (selected.id === item.id ? ' selected' : '') + '"><button class="text-button" data-action="place" data-id="' + item.id + '" aria-pressed="' + (selected.id === item.id) + '">' + (index < places.length ? (index + 1) + '. ' : '') + safe(item.name) + '</button><br><span class="muted">' + safe(item.area) + '</span></li>').join('');
-  main.innerHTML = heading('Mapa de acessibilidade', 'Consulte as condições de cada espaço e registre suas observações.') +
-    '<div class="page-columns"><div><div class="map" role="group" aria-label="Mapa esquemático com três locais fictícios de São Paulo">' + markers + '<span class="map-label">Mapa ilustrativo · sem escala</span></div>' +
-    '<section class="panel" style="margin-top:1rem"><h2>Locais de exemplo</h2><ul class="place-list">' + placeList + '</ul><div class="actions"><button class="button secondary" data-action="new-place">Adicionar local fictício</button></div></section></div>' +
-    '<section class="panel"><h2 id="place-title" tabindex="-1">' + safe(selected.name) + '</h2><p class="muted">' + safe(selected.area) + ' · ' + (places.includes(selected) ? 'informação simulada' : 'contribuição local') + '</p>' + facts(selected) +
-    '<h3>Observações da comunidade</h3>' + (notes.length ? '<ul class="post-list">' + notes.map(note => '<li class="post-item"><strong>' + safe(note.category) + '</strong><p>' + safe(note.body) + '</p><small>Observação local · ' + safe(note.date) + '</small></li>').join('') + '</ul>' : '<p class="muted">Ainda não há observações nesta demonstração.</p>') +
-    '<div class="actions"><button class="button" data-action="note">Adicionar observação</button></div></section></div>' + demoNote();
-}
-
-function communityPage() {
-  const shown = [...data.posts, ...samplePosts].filter(post => !data.blocked.includes(post.author));
-  main.innerHTML = heading('Comunidade', 'Participe de um grupo por interesse e compartilhe experiências de convivência e acesso.') +
-    '<section aria-labelledby="groups-title"><div class="section-head"><h2 id="groups-title">Grupos por interesse</h2></div><div class="cards">' +
-    groups.map(group => {
-      const joined = data.joined.includes(group.id);
-      const event = events.find(item => item.group === group.id);
-      return '<article class="panel card-body"><p class="category">' + group.label + '</p><h3>' + group.name + '</h3><p class="muted">' + group.desc + '</p>' +
-        '<button class="text-button" data-action="event" data-id="' + event.id + '">Ver atividade do grupo</button><div class="actions"><button class="button secondary" data-action="join" data-id="' + group.id + '" aria-pressed="' + joined + '">' + (joined ? 'Sair do grupo' : 'Participar do grupo') + '</button></div></article>';
-    }).join('') + '</div></section>' +
-    '<section class="panel posts" aria-labelledby="forum-title"><div class="section-head" style="margin-top:0"><div><h2 id="forum-title" tabindex="-1">Troca de experiências</h2><p>Compartilhe ideias respeitando a privacidade de outras pessoas.</p></div><button class="button" data-action="new-post">Escrever publicação</button></div>' +
-    (shown.length ? '<ol class="post-list">' + shown.map(postCard).join('') + '</ol>' : '<p class="muted">Nenhuma publicação visível.</p>') + '</section>' + demoNote();
-}
-
-function postCard(post) {
-  const replies = data.replies.filter(reply => reply.post === post.id && !data.blocked.includes(reply.author));
-  const reported = data.reports.some(report => report.post === post.id);
-  return '<li class="post-item"><strong>' + safe(post.author) + '</strong><p>' + safe(post.body) + '</p>' +
-    (replies.length ? '<ul class="replies" aria-label="Respostas">' + replies.map(reply => '<li><strong>' + safe(reply.author) + '</strong><p>' + safe(reply.body) + '</p></li>').join('') + '</ul>' : '') +
-    '<button class="text-button" data-action="reply" data-id="' + post.id + '">Responder</button>' +
-    '<button class="text-button" data-action="report" data-id="' + post.id + '"' + (reported ? ' disabled' : '') + '>' + (reported ? 'Denúncia registrada' : 'Denunciar') + '</button>' +
-    (samplePosts.includes(post) ? '<button class="text-button" data-action="block" data-id="' + post.id + '">Ocultar autor</button>' : '') + '</li>';
-}
-
-function profilePage() {
-  const profile = data.profile;
-  main.innerHTML = heading('Meu perfil de demonstração', 'Use um apelido e explore preferências. Os dados ficam neste navegador.') +
-    '<section class="panel profile"><form class="fields" data-form="profile"><label class="field">Apelido <small>Opcional. Evite seu nome completo.</small><input name="name" maxlength="35" value="' + safe(profile.name) + '"></label>' +
-    '<label class="field">Interesses <small>Opcional. Ex.: leitura, esportes, música.</small><input name="interests" maxlength="120" value="' + safe(profile.interests) + '"></label>' +
-    '<label class="field">Região <small>Opcional. Informe apenas cidade ou bairro fictício.</small><input name="region" maxlength="55" value="' + safe(profile.region) + '"></label><div class="actions"><button class="button" type="submit">Salvar perfil</button>' +
-    '<button class="button secondary" type="button" data-action="settings">Preferências de acessibilidade</button>' +
-    '<button class="button secondary danger" type="button" data-action="clear">Limpar dados de demonstração</button></div></form></section>' + demoNote();
-}
-
-function render(focus = false) {
-  const next = location.hash.slice(1);
-  if (next === 'main') {
-    main.focus();
-    return;
+function applySettings() {
+  for (const [key,cls] of Object.entries({large:'large',contrast:'contrast',motion:'reduce-motion',simple:'simple'})) {
+    document.documentElement.classList.toggle(cls,Boolean(settings[key]));
   }
-  page = routes.includes(next) ? next : 'descobrir';
-  const views = { descobrir: discovery, mapa: mapPage, comunidade: communityPage, salvos: savedPage, perfil: profilePage };
-  views[page]();
-  for (const link of document.querySelectorAll('[data-route]')) {
-    if (link.dataset.route === page) link.setAttribute('aria-current', 'page');
+}
+
+function getRoute() {
+  const path=location.hash.slice(1).split('/');
+  return path.length>1 ? [path[0],path[1],path[2]] : [path[0]||'inicio'];
+}
+
+const allClubs=()=>[...catalogo.clubs,...state.clubs];
+const allPlaces=()=>[...catalogo.places,...state.places];
+const onRecord=(kind,id)=>records[kind]?.find(item=>item.id===id);
+const chooseRoute=(route,id)=>{location.hash=route+(id?'/'+id:'');};
+const configFor=()=>state.filters[state.route]||{};
+
+function header() {
+  const active={clube:'clubes',pessoa:'perfil'}[state.route]||state.route;
+  for (const link of nav.querySelectorAll('a')) {
+    if (link.hash==='#'+active) link.setAttribute('aria-current','page');
     else link.removeAttribute('aria-current');
   }
-  applyPreferences();
-  if (focus) {
-    window.scrollTo({ top: 0, behavior: 'instant' });
-    main.focus({ preventScroll: true });
+  const account=document.querySelector('.actor');
+  account.innerHTML=state.user?avatar(state.user):'Entrar';
+  account.setAttribute('aria-label',state.user?'Meu perfil':'Entrar na conta');
+  const alerts=state.notices.filter(n=>!n.read).length;
+  document.querySelector('[data-action="notifications"]').innerHTML='<span aria-hidden="true"></span>'+(alerts?'<b class="counter">'+alerts+'</b>':'');
+}
+
+function home() {
+  const shortcuts=[['✦','Ver eventos','eventos','O que fazer em Palhoça'],['✿','Encontrar clubes','clubes','Pessoas com interesses em comum'],['◇','Conhecer projetos','projetos','Iniciativas que abrem caminhos'],['⌖','Explorar lugares','mapa','Condições antes de sair']];
+  const quick=shortcuts.map(([symbol,title,href,body])=>'<a href="#'+href+'" class="quick-card"><span class="quick-icon" aria-hidden="true">'+symbol+
+    '</span><span><strong>'+title+'</strong><small>'+body+'</small></span></a>').join('');
+  const active=catalogo.events.filter(event=>!event.endAt||Date.parse(event.endAt)>=Date.now());
+  const interests=state.user?.interests.map(normalize)||[];
+  const recommended=active.map(item=>({item,score:interests.filter(i=>normalize([item.name,item.description,item.category].join(' ')).includes(i)).length}))
+    .sort((a,b)=>b.score-a.score).slice(0,3).map(({item})=>item);
+  const eventCards=recommended.map((item,i)=>'<article class="card"><div class="card-image '+['mint','yellow','blue'][i]+'" aria-hidden="true"></div>'+
+    '<p class="category">'+h(item.category)+'</p><h3>'+h(item.name)+'</h3><p class="muted">'+h(item.date)+'</p>'+
+    '<p>'+h(item.where)+'</p>'+tags(item.tags)+'<div class="actions">'+button('Ver evento','record',item.id,'data-kind="event"')+'</div></article>').join('');
+  return '<section class="hero"><div class="hero-copy"><span class="location-label">Palhoça, Santa Catarina</span><h1>Tem lugar <em>pra você.</em></h1>'+
+    '<p>Encontre pessoas com interesses parecidos, descubra o que acontece perto de você e participe no seu ritmo.</p><div class="actions"><a class="button" href="#eventos">Explorar atividades</a>'+
+    (state.user?'<a class="button secondary" href="#perfil">Meu perfil</a>':'<a class="button secondary" href="#cadastro">Criar minha conta</a>')+'</div></div>'+
+    '<div class="hero-art">'+neura('feliz')+'</div></section><aside class="neura-note">'+neura('curiosa')+'<p><strong>'+
+    (state.user?'Oi, '+h(state.user.name.split(/\s+/)[0])+'!':'Oi, eu sou a Neura!')+
+    '</strong> Quer encontrar sua próxima atividade? '+button('Como começar','help')+'</p></aside>'+
+    section('O que você quer fazer?')+'<div class="quick-grid">'+quick+'</div>'+section(interests.length?'Sugestões para você':'Agenda de Palhoça','Veja o que os organizadores divulgaram.','<a class="text-button" href="#eventos">Todos os eventos</a>')+
+    (eventCards?'<div class="cards">'+eventCards+'</div>':empty('Encontre iniciativas que acontecem o ano todo','Veja projetos e atividades recorrentes.','<a class="button" href="#projetos">Explorar projetos</a>'))+
+    (state.user&&state.posts.length?section('Na comunidade')+postsView(state.posts.slice(0,3),state.user):'');
+}
+
+function profileLists() {
+  const user=state.user, saved=user.saved;
+  return {
+    events:catalogo.events.filter(i=>user.interest.includes(i.id)||saved.event.includes(i.id)),
+    clubs:allClubs().filter(i=>user.joined.includes(i.id)),projects:catalogo.projects.filter(i=>saved.project.includes(i.id)),
+    opportunities:recursos.opportunities.filter(i=>saved.opportunity.includes(i.id)),
+    posts:state.posts.filter(p=>p.author?.id===user.id)
+  };
+}
+
+function savedView() {
+  const user=state.user;
+  if (!user) return pageTitle('Meus salvos')+empty('Guarde o que importa','Entre na conta para recuperar seus itens.',signIn);
+  const items=Object.entries(records).flatMap(([kind,list])=>list.filter(record=>user.saved[kind]?.includes(record.id) ||
+    (kind==='event'&&user.interest.includes(record.id))).map(item=>({kind,item})));
+  const posts=state.posts.filter(p=>p.saved);
+  return pageTitle('Meus salvos','Eventos de interesse e itens guardados para rever.')+
+    (items.length?'<div class="cards">'+items.map(({kind,item})=>'<article class="card"><p class="category">'+h(item.category)+'</p><h3>'+h(item.name)+'</h3>'+
+      button('Ver detalhes','record',item.id,'data-kind="'+kind+'"')+'</article>').join('')+'</div>':'')+
+    (posts.length?section('Publicações')+postsView(posts,user):'')+
+    (!items.length&&!posts.length?empty('Sua lista está vazia','Experimente salvar um evento, projeto, oportunidade ou publicação.','<a class="button" href="#eventos">Ver eventos</a>'):'');
+}
+
+function view() {
+  const {route,param,user,posts,members,reviews}=state;
+  if (Object.hasOwn(dirs,route)) return directoryView(route,records[dirs[route]],configFor(),user)+
+    '<p class="source-note">Catálogo de Palhoça, SC. Fontes consultadas em '+h(catalogo.verifiedOn)+'. Consulte a organização para confirmar condições e horários.</p>';
+  if (route==='perfil') return user?profileView(user,profileLists())+'<div class="actions">'+button('Perfis bloqueados','blocks')+
+    (state.moderator?button('Fila de revisão humana','moderation'):'')+'</div>':authView('login');
+  if (route==='entrar'||route==='cadastro') return user?profileView(user,profileLists()):authView(route==='cadastro'?'register':'login');
+  if (route==='salvos') return savedView();
+  if (route==='clubes') return clubsView(allClubs(),user);
+  if (route==='forum') return forumView(user,posts,configFor());
+  if (route==='mapa') return mapView(allPlaces(),param||allPlaces()[0],reviews,configFor(),user);
+  if (route==='clube') {
+    const club=allClubs().find(item=>item.id===param);
+    return club?clubView(club,user,posts,members):pageTitle('Clube')+empty('Clube não encontrado','Veja os clubes disponíveis.','<a href="#clubes" class="button">Ver clubes</a>');
+  }
+  if (route==='pessoa') {
+    const person=state.person;
+    return !person?pageTitle('Perfil da comunidade')+empty('Perfil indisponível','Entre na conta ou procure um perfil visível.',signIn):
+      pageTitle(person.name,'@'+person.username,avatar(person,'large'))+'<div class="panel">'+
+      (person.city?'<p>'+h(person.city)+' · '+h(person.state)+'</p>':'')+'<p>'+h(person.bio)+'</p>'+tags(person.interests)+
+      (person.id!==user.id?'<div class="actions">'+button('Denunciar perfil','report',person.id,'data-kind="user"')+button('Bloquear perfil','block',person.id)+'</div>':'')+'</div>';
+  }
+  return home();
+}
+
+function render(focus=false) {
+  const current=document.activeElement;
+  const input=current?.form?.dataset.filter ? {name:current.name,pos:current.selectionStart} : null;
+  main.innerHTML=view();
+  header();
+  if (focus) { window.scrollTo({top:0,behavior:'instant'}); main.focus({preventScroll:true}); }
+  else if(input) {
+    const next=[...main.querySelectorAll('[data-filter] [name]')].find(el=>el.name===input.name);
+    next?.focus();
+    if (next?.setSelectionRange&&input.pos!=null) next.setSelectionRange(input.pos,input.pos);
   }
 }
 
-function applyPreferences() {
-  const toggle = { large: 'large', contrast: 'contrast', motion: 'reduce-motion' };
-  for (const [setting, className] of Object.entries(toggle)) {
-    document.documentElement.classList.toggle(className, Boolean(data.preferences[setting]));
+async function refresh(focus=false) {
+  const revision=++pending;
+  const [route,param,recordKey]=getRoute();
+  Object.assign(state,{route,param,posts:[],members:[],reviews:[],person:null});
+  const jobs={};
+  if (route==='clubes'||route==='clube'||route==='perfil'||route==='inicio') jobs.clubs=api('clubs');
+  if (route==='mapa') {
+    jobs.places=api('places');
+    jobs.reviews=api('places/'+(param||catalogo.places[0]?.id)+'/reviews');
   }
-  document.querySelector('.avatar').textContent = (data.profile.name || 'P').charAt(0).toUpperCase();
-}
-
-function showDialog(title, content, trigger) {
-  dialogTrigger = trigger || document.activeElement;
-  dialog.innerHTML = '<div class="dialog-head"><h2 id="dialog-title">' + safe(title) + '</h2><button class="icon-button" data-action="close" aria-label="Fechar">×</button></div>' + content;
-  if (!dialog.open) dialog.showModal();
-}
-
-function eventDialog(id, trigger) {
-  const event = events.find(item => item.id === id);
-  if (!event) return;
-  const place = places.find(item => item.id === event.place);
-  const saved = data.saved.includes(id);
-  const interested = data.interest.includes(id);
-  showDialog(event.name, '<p class="category">' + event.date + ' · ' + place.name + '</p><p class="muted">' + event.audience + '</p><p>' + event.description + '</p>' +
-    '<h3>Condições desta atividade</h3><p>' + event.session + '</p>' + tagList(event.tags) + facts(place) +
-    '<p class="hint">Atividade fictícia. O interesse local simula a jornada e não gera reserva.</p><div class="actions">' +
-    '<button class="button" data-action="interest" data-id="' + id + '" aria-pressed="' + interested + '">' + (interested ? 'Retirar meu interesse' : 'Tenho interesse') + '</button>' +
-    '<button class="button secondary" data-action="save" data-id="' + id + '" aria-pressed="' + saved + '">' + (saved ? 'Remover dos salvos' : 'Salvar atividade') + '</button>' +
-    '<button class="text-button" data-action="map-link" data-id="' + place.id + '">Ver local no mapa</button></div>', trigger);
-}
-
-function fieldsDialog(title, kind, fields, trigger, id = '') {
-  showDialog(title, '<form class="fields" data-form="' + kind + '" data-id="' + id + '">' + fields + '<div class="actions"><button class="button" type="submit">Salvar nesta demonstração</button></div></form>', trigger);
-}
-
-function updateCardSave(id) {
-  for (const button of main.querySelectorAll('[data-action="save"][data-id="' + id + '"]')) {
-    const selected = data.saved.includes(id);
-    button.setAttribute('aria-pressed', String(selected));
-    button.firstElementChild.textContent = selected ? '♥' : '♡';
+  if (state.user) {
+    if (route==='forum') {
+      const f=configFor(); jobs.posts=api('feed?'+new URLSearchParams({category:f.category||'',q:f.search||''}));
+    }
+    if (route==='clube'&&param) {
+      jobs.posts=api('feed?club='+encodeURIComponent(param));
+      jobs.members=api('clubs/'+encodeURIComponent(param)+'/members');
+    }
+    if (['perfil','salvos','inicio'].includes(route)) jobs.posts=api('feed?scope=all');
+    if (route==='pessoa'&&param) jobs.person=api('people/'+encodeURIComponent(param));
+    jobs.notifications=api('notifications');
   }
-}
-
-function focusAction(action, id, root = main) {
-  const target = [...root.querySelectorAll('[data-action="' + action + '"]')].find(item => !id || item.dataset.id === id);
-  target?.focus();
-}
-
-function toggleList(list, id) {
-  const exists = list.includes(id);
-  if (exists) list.splice(list.indexOf(id), 1);
-  else list.push(id);
-  return !exists;
-}
-
-document.addEventListener('click', event => {
-  const button = event.target.closest('button[data-action]');
-  if (!button) return;
-  const { action, id } = button.dataset;
-  switch (action) {
-    case 'explore':
-      document.querySelector('#activity-title').focus();
-      break;
-    case 'reset':
-      Object.assign(filters, { search: '', type: '', access: '' });
-      main.querySelector('#filters').reset();
-      for (const control of main.querySelector('#filters').elements) control.value = '';
-      main.querySelector('input[type="search"]').focus();
-      renderResults();
-      break;
-    case 'event':
-      eventDialog(id, button);
-      break;
-    case 'save': {
-      const selected = toggleList(data.saved, id);
-      save(selected ? 'Atividade salva.' : 'Atividade removida dos salvos.');
-      if (page === 'salvos' && !selected) {
-        savedPage();
-        if (dialog.open) afterClose = () => main.focus();
-        else main.focus();
-      } else updateCardSave(id);
-      if (dialog.contains(button)) {
-        button.setAttribute('aria-pressed', String(selected));
-        button.textContent = selected ? 'Remover dos salvos' : 'Salvar atividade';
-      }
-      break;
-    }
-    case 'interest': {
-      const interested = toggleList(data.interest, id);
-      save(interested ? 'Interesse registrado neste navegador.' : 'Interesse retirado.');
-      button.setAttribute('aria-pressed', String(interested));
-      button.textContent = interested ? 'Retirar meu interesse' : 'Tenho interesse';
-      if (page === 'salvos') {
-        savedPage();
-        afterClose = () => main.focus();
-      }
-      break;
-    }
-    case 'close':
-      dialog.close();
-      break;
-    case 'map-link':
-      currentPlace = id;
-      afterClose = () => {
-        if (page === 'mapa') {
-          mapPage();
-          main.querySelector('#place-title').focus();
-        } else location.hash = 'mapa';
-      };
-      dialog.close();
-      break;
-    case 'place':
-      currentPlace = id;
-      mapPage();
-      main.querySelector('#place-title').focus();
-      break;
-    case 'new-place':
-      fieldsDialog('Adicionar local fictício', 'place', '<p class="hint">Crie um exemplo para testar o cadastro. O local aparece na lista da demonstração.</p>' +
-        '<label class="field">Nome fictício<input name="name" required maxlength="65"></label><label class="field">Bairro ou região<input name="area" required maxlength="45"></label>' +
-        '<label class="field">Acesso físico<textarea name="physical" maxlength="240" rows="2"></textarea></label><label class="field">Ambiente sensorial<textarea name="sensory" maxlength="240" rows="2"></textarea></label><label class="field">Estrutura e apoio<textarea name="safety" maxlength="240" rows="2"></textarea></label>', button);
-      break;
-    case 'note':
-      fieldsDialog('Registrar observação', 'note', '<label class="field">Condição observada<select name="category">' +
-        options(['Acesso físico', 'Ambiente sensorial', 'Estrutura e apoio'], '') + '</select></label><label class="field">Sua observação<textarea name="body" required maxlength="350" rows="4"></textarea><small>Descreva condições concretas e use dados fictícios.</small></label>', button, currentPlace);
-      break;
-    case 'join': {
-      const joined = toggleList(data.joined, id);
-      save(joined ? 'Participação simulada no grupo.' : 'Você saiu do grupo.');
-      button.setAttribute('aria-pressed', String(joined));
-      button.textContent = joined ? 'Sair do grupo' : 'Participar do grupo';
-      break;
-    }
-    case 'new-post':
-      fieldsDialog('Escrever publicação', 'post', '<label class="field">Mensagem<textarea name="body" required rows="5" maxlength="500"></textarea><small>Use exemplos fictícios. Evite nomes completos, contatos e diagnósticos.</small></label>', button);
-      break;
-    case 'reply':
-      fieldsDialog('Responder publicação', 'reply', '<label class="field">Resposta<textarea name="body" required rows="4" maxlength="350"></textarea></label>', button, id);
-      break;
-    case 'report':
-      fieldsDialog('Denunciar publicação', 'report', '<p class="hint">Este registro fica neste dispositivo como demonstração da fila de revisão.</p><label class="field">Motivo<select name="reason">' +
-        options(['Exposição de dados pessoais', 'Assédio ou discriminação', 'Outro motivo'], '') + '</select></label>', button, id);
-      break;
-    case 'block': {
-      const author = samplePosts.find(post => post.id === id)?.author;
-      if (!author) return;
-      data.blocked.push(author);
-      save('Publicações de exemplo desse autor foram ocultadas.');
-      communityPage();
-      main.querySelector('#forum-title').focus();
-      break;
-    }
-    case 'settings':
-      showDialog('Preferências de acessibilidade', '<form class="fields" data-form="preferences">' +
-        Object.entries({ large: 'Aumentar o texto', contrast: 'Aumentar o contraste', motion: 'Reduzir movimento' }).map(([key, label]) =>
-          '<label class="checklist"><span><input type="checkbox" name="' + key + '"' + (data.preferences[key] ? ' checked' : '') + '></span>' + label + '</label>').join('') +
-        '<div class="actions"><button class="button" type="submit">Aplicar preferências</button></div></form>', button);
-      break;
-    case 'clear':
-      showDialog('Limpar dados locais?', '<p>Isso apaga favoritos, perfil, preferências e contribuições criadas nesta demonstração.</p><form data-form="clear" class="actions"><button class="button danger secondary" type="submit">Apagar dados locais</button><button class="button secondary" type="button" data-action="close">Cancelar</button></form>', button);
-      break;
-    case 'about':
-      showDialog('Sobre a demonstração', '<p>Ponto em Comum é um projeto do Desafio 6 do Hackathon. A demonstração usa atividades, locais e perfis fictícios de São Paulo. As imagens são ilustrações geradas por IA.</p><p>Favoritos, interesse, comentários e preferências são guardados no navegador. O mapa é esquemático e as denúncias demonstram o fluxo de registro.</p><p>Respeite as diferentes necessidades de acesso e preserve a privacidade das pessoas. Use apenas dados fictícios.</p>', button);
-      break;
+  const result=await Promise.allSettled(Object.values(jobs));
+  if (revision!==pending) return;
+  for (const [i,k] of Object.keys(jobs).entries()) {
+    const item=result[i];
+    if (item.status==='fulfilled') state[k==='notifications'?'notices':k]=item.value[k];
+    else toast(item.reason.message);
   }
-});
+  render(focus);
+  if (route==='item'&&Object.hasOwn(records,param)) showRecord(param,recordKey);
+}
 
-main.addEventListener('input', event => {
-  if (event.target.form?.id !== 'filters') return;
-  filters[event.target.name] = event.target.value;
-  renderResults();
-});
+function show(title,html, opener=document.activeElement) {
+  if (!modal.open) trigger=opener;
+  modal.innerHTML='<header class="dialog-head"><h2 id="dialog-title">'+h(title)+'</h2><button type="button" class="icon-button" data-action="close" aria-label="Fechar">×</button></header>'+html;
+  if (!modal.open) modal.showModal();
+}
 
-document.addEventListener('submit', event => {
-  const form = event.target;
-  if (form.id === 'filters') {
-    event.preventDefault();
+function showRecord(kind,id) {
+  const item=onRecord(kind,id);
+  if (!item) return;
+  activeRecord={kind,id};
+  show(item.name,recordDetails(item,kind,state.user).replace(/<h2 id="dialog-title">.*?<\/h2>/,''));
+}
+
+function formDialog(title,name,fields,attributes='') {
+  show(title,'<form class="fields" data-form="'+h(name)+'" '+attributes+'>'+fields+
+    '<p class="form-error" role="alert"></p><div class="actions"><button class="button" type="submit">Salvar</button></div></form>');
+}
+
+function needUser() {
+  if (state.user) return true;
+  show('Entre para continuar',empty('Faça parte do Pertencer','Crie uma conta para guardar seus interesses e participar.',signIn+' <a class="button secondary" href="#cadastro">Criar conta</a>'));
+  return false;
+}
+
+const field=(label,name,attrs='')=>'<label class="field">'+h(label)+'<input name="'+h(name)+'" '+attrs+'></label>';
+const memo=(label,name='body',required=false)=>'<label class="field">'+h(label)+'<textarea name="'+h(name)+'" rows="4" '+(required?'required':'')+' maxlength="2500"></textarea></label>';
+const imageField='<label class="field">Foto opcional <small>JPG, PNG ou WebP, até 240 KB. Compartilhe fotos que você tenha permissão para usar.</small><input name="photo" type="file" accept="image/jpeg,image/png,image/webp"></label>';
+
+async function updateUser() {
+  const current=await api('me'); state.user=current.user; state.moderator=current.moderator;
+}
+
+async function share(url,title) {
+  if (navigator.share) {
+    try { await navigator.share({title,url}); return; } catch(error){ if(error.name==='AbortError') return; }
+  }
+  if (navigator.clipboard) {
+    try { await navigator.clipboard.writeText(url); toast('Link copiado.'); return; } catch {}
+  }
+  show('Compartilhar','<label class="field">Copie este link<input readonly value="'+h(url)+'"></label>');
+}
+
+const privacy='<p>A conta guarda nome, nome de usuário, e-mail, data de nascimento, cidade e preferências escolhidas. Senhas são protegidas por derivação criptográfica. O e-mail, aniversário e preferências de acessibilidade ficam privados.</p><p>Nome público, avatar, apresentação, interesses e conteúdo são visíveis a participantes. A cidade fica privada até você habilitar sua exibição. Use o perfil para editar ou excluir seus dados e a função de denúncia para solicitar revisão.</p><p>Sites oficiais e serviços de mapas têm suas próprias políticas. Ao abrir esses links, você sai do Pertencer.</p>';
+const terms='<p>O cadastro neste MVP é para pessoas de 18 anos ou mais. Responsáveis podem consultar atividades públicas para crianças. Respeite as diferenças e publique somente conteúdo que você pode compartilhar.</p><p>O Pertencer reúne informações de organizações. Confirme datas, vagas, requisitos e recursos de acesso pelos links oficiais. Expressar interesse no Pertencer não reserva ingresso ou vaga.</p><p>Assédio, discriminação e exposição de dados pessoais podem ser denunciados para revisão humana.</p>';
+
+async function actionHandler(el) {
+  const {action,id,kind,parent}=el.dataset;
+  const pressed=el.getAttribute('aria-pressed')==='true';
+  if (action==='navigation') {
+    el.setAttribute('aria-expanded',String(nav.classList.toggle('open')));
+    el.setAttribute('aria-label',nav.classList.contains('open')?'Fechar menu':'Abrir menu'); return;
+  }
+  if (action==='close') return modal.close();
+  if (action==='record') return showRecord(kind,id);
+  if (action==='show-place') {
+    if (modal.open) modal.close();
+    if (state.route==='mapa'&&state.param===id) return document.querySelector('#place-title')?.focus();
+    chooseRoute('mapa',id); return;
+  }
+  if (action==='privacy'||action==='terms') return show(action==='privacy'?'Privacidade':'Termos de uso',action==='privacy'?privacy:terms);
+  if (action==='help') return show('Ajuda da Neura',neura('explica')+'<p>Em Eventos, filtre pelas condições que importam para você. Em Mapa, veja endereços e avaliações. Entre para conversar nos clubes e guardar suas atividades.</p><div class="actions"><a href="#eventos" class="button">Ver eventos</a><a href="#apoio" class="button secondary">Central de Apoio</a></div>');
+  if (action==='preferences') {
+    return formDialog('Preferências de acessibilidade','access',Object.entries({large:'Aumentar texto',contrast:'Maior contraste',motion:'Reduzir movimento',simple:'Interface simplificada'})
+      .map(([k,label])=>'<label class="check"><input type="checkbox" name="'+k+'" '+(settings[k]?'checked':'')+'>'+label+'</label>').join(''));
+  }
+  if (action==='share-record') {
+    const item=onRecord(kind,id); if(item) return share(location.origin+'/#item/'+kind+'/'+id,item.name);
     return;
   }
-  const kind = form.dataset.form;
-  if (!kind) return;
-  event.preventDefault();
-  const fields = Object.fromEntries([...new FormData(form)].map(([key, value]) => [key, value.trim()]));
-  for (const control of form.querySelectorAll('[required]')) {
-    if (!fields[control.name]) {
-      control.setCustomValidity('Preencha este campo com algum texto.');
-      control.reportValidity();
-      control.addEventListener('input', () => control.setCustomValidity(''), { once: true });
-      return;
-    }
+  if (!needUser()) return;
+  if (action==='profile-share') return share(location.origin+'/#pessoa/'+state.user.username,state.user.name+' no Pertencer');
+  if (action==='notifications') {
+    state.notices=(await api('notifications')).notifications; header();
+    return show('Notificações',state.notices.length ?
+      '<div class="post-list">'+state.notices.map(n=>'<article class="post"><p>'+h(n.text)+'</p><p class="hint">'+h(formatDate(n.createdAt))+'</p>'+
+        (n.read?'':button('Marcar como lida','read',n.id))+'</article>').join('')+'</div>'+button('Marcar todas como lidas','read') :
+      empty('Tudo em dia','Quando houver novidades, elas aparecem aqui.'));
   }
-  const id = form.dataset.id;
-  const author = data.profile.name || 'Visitante da demonstração';
-  const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-  switch (kind) {
-    case 'profile':
-      data.profile = fields;
-      save('Perfil de demonstração salvo.');
-      return;
-    case 'preferences':
-      data.preferences = fields;
-      save('Preferências aplicadas.');
-      break;
-    case 'place':
-      currentPlace = newId();
-      data.places.push({ ...fields, id: currentPlace });
-      save('Local fictício adicionado à lista.');
-      afterClose = () => { mapPage(); main.querySelector('#place-title').focus(); };
-      break;
-    case 'note':
-      data.notes.push({ ...fields, place: id, date: new Date().toLocaleDateString('pt-BR') });
-      save('Observação salva neste navegador.');
-      afterClose = () => { mapPage(); focusAction('note'); };
-      break;
-    case 'post':
-      data.posts.unshift({ id: newId(), author, body: fields.body });
-      save('Publicação salva nesta demonstração.');
-      afterClose = () => { communityPage(); main.querySelector('#forum-title').focus(); };
-      break;
-    case 'reply':
-      data.replies.push({ post: id, author, body: fields.body });
-      save('Resposta salva nesta demonstração.');
-      afterClose = () => { communityPage(); focusAction('reply', id); };
-      break;
-    case 'report':
-      data.reports.push({ post: id, reason: fields.reason });
-      save('Denúncia registrada localmente para simular a revisão.');
-      afterClose = () => { communityPage(); focusAction('reply', id); };
-      break;
-    case 'clear':
-      data = structuredClone(fresh);
-      save('Dados da demonstração apagados.');
-      afterClose = () => { profilePage(); main.querySelector('input').focus(); };
-      break;
+  if (action==='read') { await api('notifications/read','PUT',id?{id}:{}); return actionHandler({dataset:{action:'notifications'}}); }
+  if (action==='logout') { await api('logout','POST'); state.user=null; state.notices=[]; chooseRoute('inicio'); toast('Você saiu da conta.'); return; }
+  if (action==='new-club') return formDialog('Criar clube','club',field('Nome','name','required maxlength="90"')+field('Categoria','category','required maxlength="60"')+memo('Qual o propósito do clube?','description',true));
+  if (action==='new-post') return formDialog(id?'Publicar no clube':'Criar publicação','post',
+    (id?'':'<label class="field">Tema<select name="category" required>'+options(topics,'','Selecione um tema')+'</select></label>')+memo('Sua publicação')+imageField,'data-id="'+h(id||'')+'"');
+  if (action==='comment') return formDialog('Escrever comentário','comment',memo('Comentário','body',true),'data-id="'+h(id)+'" data-parent="'+h(parent)+'"');
+  if (action==='new-place'||action==='edit-place') {
+    const item=action==='edit-place'?allPlaces().find(place=>place.id===id):{};
+    if(!item) return;
+    return formDialog(item.id?'Editar local':'Cadastrar local','place',field('Nome do local','name','required maxlength="110" value="'+h(item.name)+'"')+
+      field('Endereço público em Palhoça','address','required maxlength="200" value="'+h(item.address)+'"')+
+      '<label class="field">Categoria<select name="category" required>'+options(['Espaço cultural','Restaurante','Parque','Praça','Escola','Centro esportivo','Academia','Cinema','Teatro','Museu','Praia','Comércio'],item.category,'Selecione')+'</select></label>'+
+      '<label class="field">Descrição<textarea name="description" rows="4" required maxlength="1000">'+h(item.description)+'</textarea></label>'+imageField,'data-id="'+h(item.id)+'"');
   }
-  dialog.close();
-});
+  if (action==='review') return formDialog('Avaliar condições de acesso','review',
+    ['physical','sensory','service'].map((key,i)=>'<label class="field">'+['Acesso físico','Ambiente sensorial','Atendimento'][i]+'<select name="'+key+'">'+options(['1','2','3','4','5'],'','Prefiro deixar sem nota')+'</select></label>').join('')+memo('O que você observou?')+imageField,'data-id="'+h(id)+'"');
+  if (action==='report') return formDialog('Enviar denúncia','report',memo('Explique o motivo','reason',true),'data-id="'+h(id)+'" data-kind="'+h(kind)+'"');
+  if (action==='block') return formDialog('Bloquear perfil','block','<p>As interações entre as duas contas deixam de aparecer. Você pode desfazer o bloqueio pelo perfil.</p>','data-id="'+h(id)+'"');
+  if (action==='blocks') {
+    const people=(await api('blocks')).people;
+    return show('Perfis bloqueados',people.length?people.map(p=>'<p>'+h(p.name)+' '+button('Desbloquear','unblock',p.id)+'</p>').join(''):'<p>Você ainda não bloqueou perfis.</p>');
+  }
+  if (action==='unblock') { await api('blocks/'+id,'PUT',{enabled:false}); return actionHandler({dataset:{action:'blocks'}}); }
+  if (action==='moderation') {
+    const {reports}=await api('moderation');
+    return show('Fila de revisão humana',reports.length?reports.map(r=>'<article class="post"><p>'+h(r.targetType)+' · '+h(r.targetId)+'</p><p>'+h(r.reason)+'</p><p>'+h(r.status)+'</p>'+
+      button('Marcar como revisada','resolve-report',r.id)+'</article>').join(''):'<p>Nenhuma denúncia registrada.</p>');
+  }
+  if(action==='resolve-report') {await api('moderation/'+id,'PATCH',{status:'resolved'});return actionHandler({dataset:{action:'moderation'}});}
+  if (action==='delete-account') return formDialog('Excluir minha conta','delete', '<p>Confirme com sua senha para apagar sua conta e suas contribuições.</p>'+field('Senha','password','required type="password" autocomplete="current-password"'));
+  if (action==='remove-post') return formDialog('Excluir publicação','remove-post','<p>Confirme para apagar a publicação e seus comentários.</p>','data-id="'+h(id)+'"');
+  const changes={save:'saved/'+kind+'/'+id,interest:'interest/'+id,join:'memberships/'+id,like:'posts/'+id+'/like'};
+  if(Object.hasOwn(changes,action)) {
+    await api(changes[action],'PUT',{enabled:!pressed}); await updateUser();
+    if (modal.open&&activeRecord) showRecord(activeRecord.kind,activeRecord.id);
+    await refresh(); toast('Atualizado.');
+  }
+}
 
-dialog.addEventListener('close', () => {
-  const next = afterClose;
-  afterClose = undefined;
-  if (next) next();
-  else if (dialogTrigger?.isConnected) dialogTrigger.focus();
-});
+function readPhoto(file) {
+  if (!file?.size) return Promise.resolve('');
+  if (file.size>240000 || !/^image\/(jpeg|png|webp)$/.test(file.type)) return Promise.reject(new Error('Use uma foto JPG, PNG ou WebP com até 240 KB.'));
+  return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error('Não foi possível abrir a foto.'));reader.readAsDataURL(file);});
+}
 
-document.querySelector('.skip').addEventListener('click', event => {
+async function submit(form) {
+  const fd=new FormData(form), data=Object.fromEntries(fd), {form:kind,id,parent,kind:targetType}=form.dataset;
+  if (kind==='access') {
+    settings=Object.fromEntries(['large','contrast','motion','simple'].map(k=>[k,fd.has(k)]));
+    try {localStorage.setItem(deviceKey,JSON.stringify(settings));} catch {}
+    applySettings(); modal.close(); toast('Preferências aplicadas.'); return;
+  }
+  if (kind==='login'||kind==='register') {
+    if (kind==='register') data.acceptTerms=fd.has('acceptTerms');
+    const result=await api(kind,'POST',data); state.user=result.user;
+    await updateUser(); chooseRoute(kind==='register'?'perfil':'inicio'); toast(kind==='register'?'Bem-vindo! Complete seu perfil.':'Você entrou no Pertencer.'); return;
+  }
+  if (kind==='profile') {
+    const interests=[...new Set([...fd.getAll('interest'),...String(data.otherInterests||'').split(',').map(value=>value.trim()).filter(Boolean)])];
+    await api('profile','PATCH',{name:data.name,city:data.city,state:data.state,avatar:data.avatar,bio:data.bio,interests,
+      preferences:{access:fd.getAll('accessPreference'),social:fd.getAll('socialPreference'),activityMode:data.activityMode},locationPublic:fd.has('locationPublic'),notify:fd.has('notify')});
+    await updateUser(); render(); toast('Perfil atualizado.'); return;
+  }
+  if (fd.has('photo')) data.photo=await readPhoto(fd.get('photo'));
+  if (kind==='club') {
+    const club=await api('clubs','POST',data); modal.close(); await updateUser(); chooseRoute('clube',club.id); return;
+  }
+  if (kind==='place') {
+    const place=await api(id?'places/'+id:'places',id?'PATCH':'POST',data);
+    modal.close();
+    if(id) {await refresh();toast('Local atualizado.');}
+    else chooseRoute('mapa',place.id);
+    return;
+  }
+  if (kind==='delete') {
+    await api('account','DELETE',data); state.user=null; state.notices=[]; modal.close(); chooseRoute('inicio'); toast('Conta excluída.'); return;
+  }
+  if (kind==='post') await api('posts','POST',{...data,kind:id?'club':'forum',clubId:id});
+  if (kind==='comment') await api('posts/'+id+'/comments','POST',{body:data.body,parentId:parent||null});
+  if (kind==='review') await api('places/'+id+'/reviews','PUT',{...data,...Object.fromEntries(['physical','sensory','service'].map(k=>[k,data[k]?Number(data[k]):null]))});
+  if (kind==='report') await api('reports','POST',{targetId:id,targetType,reason:data.reason});
+  if (kind==='block') await api('blocks/'+id,'PUT',{enabled:true});
+  if (kind==='remove-post') await api('posts/'+id,'DELETE');
+  if (modal.open) modal.close();
+  await refresh(); toast(kind==='report'?'Denúncia enviada para revisão humana.':'Alteração salva.');
+}
+
+document.addEventListener('click',async event=>{
+  const action=event.target.closest('[data-action]');
+  if (!action) return;
+  try { await actionHandler(action); } catch(error) { toast(error.message); }
+});
+document.addEventListener('submit',async event=>{
+  const form=event.target;
+  if (form.dataset.filter) {event.preventDefault();return;}
+  if (!form.dataset.form) return;
   event.preventDefault();
-  main.focus();
+  const area=form.querySelector('.form-error');
+  if (area) {area.textContent='';area.hidden=false;}
+  const controls=[...form.querySelectorAll('button[type="submit"]')]; controls.forEach(control=>control.disabled=true);
+  try {await submit(form);} catch(error) {if(area) area.textContent=error.message;else toast(error.message);}
+  finally {controls.forEach(control=>control.disabled=false);}
 });
-window.addEventListener('hashchange', () => render(true));
-render();
+let filterTimer;
+document.addEventListener('input',event=>{
+  if (!event.target.form?.dataset.filter) return;
+  (state.filters[state.route]??={})[event.target.name]=event.target.value;
+  clearTimeout(filterTimer);
+  if(state.route==='forum') filterTimer=setTimeout(()=>void refresh(),230);
+  else render();
+});
+document.querySelector('.skip').addEventListener('click',event=>{event.preventDefault();main.focus();});
+window.addEventListener('hashchange',()=>{
+  if(modal.open) modal.close();
+  nav.classList.remove('open');document.querySelector('.mobile-toggle').setAttribute('aria-expanded','false');
+  void refresh(true);
+});
+modal.addEventListener('close',()=>{activeRecord=null;if(trigger?.isConnected)trigger.focus();});
+applySettings();
+try { await updateUser(); } catch (error) { toast(error.message); }
+await refresh();

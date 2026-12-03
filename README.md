@@ -1,32 +1,36 @@
-# Ponto em Comum
+# PERTENCER
 
-Ponto em Comum é um protótipo do Desafio 6 do Hackathon. Ele ajuda a descobrir atividades, conhecer grupos por interesse e consultar as condições de acesso antes de decidir participar.
+Comunidade para descobrir atividades, iniciativas e condições de acesso em Palhoça, Santa Catarina.
 
-## Como executar
+## Terminal
 
-Com Python instalado, rode este comando na raiz do projeto:
+Com Node.js 24 instalado, execute na raiz do projeto:
 
-```sh
-python -m http.server 8000 --directory dist
-```
+    node server.mjs
 
-Abra [http://localhost:8000](http://localhost:8000) no navegador. O app usa HTML, CSS e JavaScript e carrega seus arquivos localmente.
+Abra http://localhost:4173. O SQLite é criado em data/pertencer.sqlite. Para rodar a suíte, execute node --test.
 
-## O que experimentar
+## Render
 
-- Filtrar atividades por interesse ou condição de acesso, abrir a ficha e registrar interesse.
-- Consultar acesso físico, ambiente sensorial e estrutura de apoio, além de registrar observações sobre os locais.
-- Explorar grupos, participar de conversas, salvar atividades e ajustar preferências de acessibilidade.
+Conecte o repositório ao Render e importe render.yaml como Blueprint. A configuração executa os testes antes de iniciar o serviço e usa /healthz para verificar a disponibilidade.
 
-A demonstração usa atividades, locais e perfis fictícios de São Paulo, com um mapa esquemático. As interações ficam armazenadas no navegador em que foram feitas.
+O Blueprint usa plano Starter e disco persistente de 1 GB, ambos cobrados pelo Render quando provisionados. O disco mantém o SQLite em /var/data/pertencer.sqlite entre reinícios e deploys. O serviço usa uma instância. O Render fornece PORT.
 
-## Testes
+Para habilitar revisão humana, crie a conta adulta responsável e configure MODERATOR_USER_ID com o identificador user.id retornado por /api/me enquanto essa conta estiver conectada.
 
-Com Node.js instalado, execute na raiz do projeto:
+## Fluxos para a banca
 
-```sh
-node --test
-```
+1. Crie uma conta adulta, escolha um avatar e complete o perfil.
+2. Abra um clube, entre, publique e explore o fórum.
+3. Filtre eventos e registre interesse. Confira em Perfil → Ver salvos.
+4. Abra um projeto ou oportunidade e consulte a fonte responsável.
+5. No mapa, abra um local, consulte o endereço e registre avaliações por dimensão.
+6. Use uma segunda conta para testar comentários, curtidas, bloqueios, denúncias e notificações.
 
-Os testes usam um DOM simulado para verificar filtros, persistência local, validação de campos e associação das observações ao local selecionado.
+As fichas informam fontes e data de consulta. Inscrições e candidaturas acontecem nos canais das organizações. A área de oportunidades apresenta canais de consulta. O mapa esquemático oferece rotas por endereço. As contas são restritas a maiores de 18 anos neste MVP. A Neura é uma ajuda ilustrada com orientações do aplicativo.
 
+## Estrutura
+
+- dist contém o aplicativo web e os catálogos com fontes.
+- worker contém a API, a autenticação e a persistência SQLite.
+- tests verifica cadastro, sessão, participação e avaliações.

@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: pertencer-palhoca
+    runtime: node
+    plan: starter
+    numInstances: 1
+    buildCommand: node --version && npm test
+    startCommand: npm start
+    healthCheckPath: /healthz
+    disk:
+      name: pertencer-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_VERSION
+        value: 24.22.3
+      - key: DATABASE_PATH
+        value: /var/data/pertencer.sqlite

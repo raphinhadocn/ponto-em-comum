@@ -3,42 +3,35 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Descubra atividades, conheça grupos e consulte as condições de acesso antes de participar.">
-  <meta name="theme-color" content="#163e35">
-  <title>Ponto em Comum</title>
-  <link rel="stylesheet" href="style.css">
-  <script src="app.js" defer></script>
+  <meta name="description" content="Eventos, clubes e lugares em Palhoça para descobrir, participar e pertencer.">
+  <meta name="theme-color" content="#fff9f2">
+  <title>Pertencer · Palhoça, SC</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
 </head>
 <body>
-  <a class="skip" href="#main">Pular para o conteúdo</a>
+  <a class="skip" href="#principal">Pular para o conteúdo</a>
   <header class="site-header">
     <div class="header-inner wrap">
-      <a href="#descobrir" class="brand" aria-label="Ponto em Comum, página inicial">
-        <span class="brand-mark" aria-hidden="true"></span>
-        <span>Ponto em<br><strong>Comum</strong></span>
-      </a>
-      <nav class="navigation" aria-label="Navegação principal">
-        <a href="#descobrir" data-route="descobrir"><span aria-hidden="true">◈</span> Descobrir</a>
-        <a href="#mapa" data-route="mapa"><span aria-hidden="true">⌖</span> Mapa</a>
-        <a href="#comunidade" data-route="comunidade"><span aria-hidden="true">◎</span> Comunidade</a>
-        <a href="#salvos" data-route="salvos"><span aria-hidden="true">♡</span> Salvos</a>
+      <a class="brand" href="#inicio" aria-label="Pertencer, início"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><span>pertencer<span class="brand-dot">.</span></span></a>
+      <button class="icon-button mobile-toggle" aria-expanded="false" aria-controls="principal-menu" data-action="navigation" aria-label="Abrir menu">☰</button>
+      <nav id="principal-menu" class="navigation" aria-label="Menu principal">
+        <a href="#inicio">Início</a><a href="#eventos">Eventos</a><a href="#clubes">Clubes</a><a href="#projetos">Projetos sociais</a><a href="#forum">Fórum</a><a href="#mapa">Mapa</a><a href="#apoio">Apoio</a><a href="#oportunidades">Oportunidades</a>
       </nav>
-      <div class="header-actions">
-        <button class="icon-button settings" data-action="settings" aria-label="Preferências de acessibilidade" title="Preferências de acessibilidade">Aa</button>
-        <a href="#perfil" class="avatar" data-route="perfil" aria-label="Meu perfil" title="Meu perfil">P</a>
+      <div class="site-actions">
+        <button class="icon-button" data-action="preferences" aria-label="Preferências de acessibilidade" title="Acessibilidade">Aa</button>
+        <button class="icon-button" data-action="notifications" aria-label="Notificações" title="Notificações"><span aria-hidden="true">♧</span></button>
+        <a class="actor" href="#perfil" aria-label="Meu perfil">Entrar</a>
       </div>
     </div>
   </header>
-  <main id="main" class="wrap" tabindex="-1"></main>
-  <footer class="site-footer">
-    <div class="wrap footer-inner">
-      <a class="brand" href="#descobrir"><span class="brand-mark" aria-hidden="true"></span><span>Ponto em <strong>Comum</strong></span></a>
-      <span>Projeto do Hackathon · Desafio 6</span>
-      <button class="text-button" data-action="about">Sobre a demonstração</button>
-    </div>
-  </footer>
+  <main class="wrap" id="principal" tabindex="-1"><p class="loading">Carregando o Pertencer…</p></main>
+  <footer class="site-footer"><div class="wrap footer-inner">
+    <a class="brand" href="#inicio">pertencer<span class="brand-dot">.</span></a><span>Palhoça, Santa Catarina</span>
+    <div class="footer-links"><button class="text-button" data-action="privacy">Privacidade</button><button class="text-button" data-action="help">Ajuda da Neura</button></div>
+  </div></footer>
   <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
-  <div class="toast" role="status" aria-live="polite"></div>
-  <noscript><p class="wrap">Ative o JavaScript para explorar a demonstração e usar os filtros.</p></noscript>
+  <div id="status" class="toast" role="status" aria-live="polite"></div>
+  <noscript><p class="wrap">Ative o JavaScript para navegar e usar o Pertencer.</p></noscript>
 </body>
 </html>
