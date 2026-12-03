@@ -8,7 +8,7 @@ import { handleApi } from './worker/api.mjs';
 const port = Number(process.env.PORT || 4173);
 const host = process.env.HOST || '0.0.0.0';
 const env = { DB: connect(process.env.DATABASE_PATH || resolve('data', 'pertencer.sqlite')), MODERATOR_USER_ID: process.env.MODERATOR_USER_ID };
-const files = new Set(['index.html','style.css','app.js','ui.js','perfil.js','diretorio.js','catalogo.js','recursos.js','social.js','neura.png']);
+const files = new Set(['index.html','style.css','app.js','ui.js','perfil.js','diretorio.js','catalogo.js','recursos.js','social.js','doacoes.js','neura.png']);
 const mime = { html:'text/html; charset=utf-8', css:'text/css; charset=utf-8', js:'text/javascript; charset=utf-8', png:'image/png' };
 const policy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'";
 

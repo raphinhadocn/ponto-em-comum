@@ -4,6 +4,7 @@ import { recursos } from './recursos.js';
 import { authView, profileView } from './perfil.js';
 import { directoryView, recordDetails, mapView } from './diretorio.js';
 import { button, clubsView, clubView, forumView, postsView, signIn, topics } from './social.js';
+import { donationBoard, donationDetails, donationFields } from './doacoes.js';
 
 const main = document.querySelector('main'), modal = document.querySelector('dialog'), nav = document.querySelector('nav');
 const status = document.querySelector('#status');
@@ -45,7 +46,7 @@ const chooseRoute=(route,id)=>{location.hash=route+(id?'/'+id:'');};
 const configFor=()=>state.filters[state.route]||{};
 
 function header() {
-  const active={clube:'clubes',pessoa:'perfil'}[state.route]||state.route;
+  const active={clube:'clubes',pessoa:'perfil',doacao:'doacoes'}[state.route]||state.route;
   for (const link of nav.querySelectorAll('a')) {
     if (link.hash==='#'+active) link.setAttribute('aria-current','page');
     else link.removeAttribute('aria-current');
@@ -74,7 +75,9 @@ function home() {
     '<div class="hero-art">'+neura('feliz')+'</div></section><aside class="neura-note">'+neura('curiosa')+'<p><strong>'+
     (state.user?'Oi, '+h(state.user.name.split(/\s+/)[0])+'!':'Oi, eu sou a Neura!')+
     '</strong> Quer encontrar sua próxima atividade? '+button('Como começar','help')+'</p></aside>'+
-    section('O que você quer fazer?')+'<div class="quick-grid">'+quick+'</div>'+section(interests.length?'Sugestões para você':'Agenda de Palhoça','Veja o que os organizadores divulgaram.','<a class="text-button" href="#eventos">Todos os eventos</a>')+
+    section('O que você quer fazer?')+'<div class="quick-grid">'+quick+'</div>'+
+    '<div class="neura-note">'+neura('acolhe')+'<p>Tem um equipamento que pode servir a outra pessoa? <a class="text-button" href="#doacoes">Veja a aba Doações</a></p></div>'+
+    section(interests.length?'Sugestões para você':'Agenda de Palhoça','Veja o que os organizadores divulgaram.','<a class="text-button" href="#eventos">Todos os eventos</a>')+
     (eventCards?'<div class="cards">'+eventCards+'</div>':empty('Encontre iniciativas que acontecem o ano todo','Veja projetos e atividades recorrentes.','<a class="button" href="#projetos">Explorar projetos</a>'))+
     (state.user&&state.posts.length?section('Na comunidade')+postsView(state.posts.slice(0,3),state.user):'');
 }
@@ -110,6 +113,8 @@ function view() {
     (state.moderator?button('Fila de revisão humana','moderation'):'')+'</div>':authView('login');
   if (route==='entrar'||route==='cadastro') return user?profileView(user,profileLists()):authView(route==='cadastro'?'register':'login');
   if (route==='salvos') return savedView();
+  if (route==='doacoes') return donationBoard(state.board,configFor(),user);
+  if (route==='doacao') return donationDetails(state.donation,user);
   if (route==='clubes') return clubsView(allClubs(),user);
   if (route==='forum') return forumView(user,posts,configFor());
   if (route==='mapa') return mapView(allPlaces(),param||allPlaces()[0],reviews,configFor(),user);
@@ -143,13 +148,19 @@ function render(focus=false) {
 async function refresh(focus=false) {
   const revision=++pending;
   const [route,param,recordKey]=getRoute();
-  Object.assign(state,{route,param,posts:[],members:[],reviews:[],person:null});
+  Object.assign(state,{route,param,posts:[],members:[],reviews:[],person:null,donation:null});
   const jobs={};
   if (route==='clubes'||route==='clube'||route==='perfil'||route==='inicio') jobs.clubs=api('clubs');
   if (route==='mapa') {
     jobs.places=api('places');
     jobs.reviews=api('places/'+(param||catalogo.places[0]?.id)+'/reviews');
   }
+  if (route==='doacoes') {
+    const f=configFor(), scope=state.user ? f.scope||'public' : 'public';
+    const query=new URLSearchParams({scope,status:f.status??(scope==='public'?'available':''),category:f.category||'',q:f.search||'',page:String(f.page||1)});
+    jobs.board=api('donations?'+query).then(board=>({board}));
+  }
+  if (route==='doacao'&&param) jobs.donation=api('donations/'+encodeURIComponent(param));
   if (state.user) {
     if (route==='forum') {
       const f=configFor(); jobs.posts=api('feed?'+new URLSearchParams({category:f.category||'',q:f.search||''}));
@@ -215,17 +226,24 @@ async function share(url,title) {
   show('Compartilhar','<label class="field">Copie este link<input readonly value="'+h(url)+'"></label>');
 }
 
-const privacy='<p>A conta guarda nome, nome de usuário, e-mail, data de nascimento, cidade e preferências escolhidas. Senhas são protegidas por derivação criptográfica. O e-mail, aniversário e preferências de acessibilidade ficam privados.</p><p>Nome público, avatar, apresentação, interesses e conteúdo são visíveis a participantes. A cidade fica privada até você habilitar sua exibição. Use o perfil para editar ou excluir seus dados e a função de denúncia para solicitar revisão.</p><p>Sites oficiais e serviços de mapas têm suas próprias políticas. Ao abrir esses links, você sai do Pertencer.</p>';
+const privacy='<p>A conta guarda nome, nome de usuário, e-mail, data de nascimento, cidade e preferências escolhidas. Senhas são protegidas por derivação criptográfica. O e-mail, aniversário e preferências de acessibilidade ficam privados.</p><p>Nome público, avatar, apresentação, interesses e conteúdo são visíveis a participantes. A cidade fica privada até você habilitar sua exibição. Use o perfil para editar ou excluir seus dados e a função de denúncia para solicitar revisão.</p><p>Na aba Doações, o contato privado do anunciante fica acessível à pessoa escolhida enquanto a reserva estiver ativa. A mensagem de interesse fica visível ao anunciante.</p><p>Sites oficiais e serviços de mapas têm suas próprias políticas. Ao abrir esses links, você sai do Pertencer.</p>';
 const terms='<p>O cadastro neste MVP é para pessoas de 18 anos ou mais. Responsáveis podem consultar atividades públicas para crianças. Respeite as diferenças e publique somente conteúdo que você pode compartilhar.</p><p>O Pertencer reúne informações de organizações. Confirme datas, vagas, requisitos e recursos de acesso pelos links oficiais. Expressar interesse no Pertencer não reserva ingresso ou vaga.</p><p>Assédio, discriminação e exposição de dados pessoais podem ser denunciados para revisão humana.</p>';
 
 async function actionHandler(el) {
-  const {action,id,kind,parent}=el.dataset;
+  const {action,id,kind,parent,scope,recipient}=el.dataset;
   const pressed=el.getAttribute('aria-pressed')==='true';
   if (action==='navigation') {
     el.setAttribute('aria-expanded',String(nav.classList.toggle('open')));
     el.setAttribute('aria-label',nav.classList.contains('open')?'Fechar menu':'Abrir menu'); return;
   }
   if (action==='close') return modal.close();
+  if (action==='donation-scope') {
+    if (scope!=='public'&&!needUser()) return;
+    state.filters.doacoes={scope}; return refresh();
+  }
+  if (action==='donation-page') {
+    (state.filters.doacoes??={}).page=Number(id); return refresh(true);
+  }
   if (action==='record') return showRecord(kind,id);
   if (action==='show-place') {
     if (modal.open) modal.close();
@@ -243,16 +261,35 @@ async function actionHandler(el) {
     return;
   }
   if (!needUser()) return;
+  if (action==='donation-new'||action==='donation-edit') {
+    const item=action==='donation-edit'?state.donation:null;
+    const board=state.board||await api('donations');
+    return formDialog(item?'Editar anúncio':'Anunciar equipamento','donation',donationFields(item,board),'data-id="'+h(item?.id)+'"');
+  }
+  if (action==='donation-interest') return formDialog('Manifestar interesse','donation-interest',
+    '<label class="field">Mensagem para quem anunciou <small>Opcional. Evite incluir telefone, endereço ou dados de saúde.</small><textarea name="note" rows="4" maxlength="500"></textarea></label>','data-id="'+h(id)+'"');
+  if (action==='donation-reserve') return formDialog('Aceitar interesse','donation-reserve',
+    '<p>Ao confirmar, a pessoa poderá ver o contato que você informou para combinar a retirada.</p>','data-id="'+h(id)+'" data-recipient="'+h(recipient)+'"');
+  if (action==='donation-status') {
+    const next=el.dataset.status;
+    if (next==='donated') return formDialog('Confirmar doação','donation-status',
+      '<p>Confirme se você já entregou o equipamento. O anúncio sairá da lista de disponíveis.</p>','data-id="'+h(id)+'" data-status="donated"');
+    await api('donations/'+id+'/status','PATCH',{status:next}); await refresh(); toast('Situação atualizada.'); return;
+  }
+  if (action==='donation-withdraw') {
+    await api('donations/'+id+'/interest','DELETE'); await refresh(); toast('Interesse cancelado.'); return;
+  }
   if (action==='profile-share') return share(location.origin+'/#pessoa/'+state.user.username,state.user.name+' no Pertencer');
   if (action==='notifications') {
     state.notices=(await api('notifications')).notifications; header();
     return show('Notificações',state.notices.length ?
       '<div class="post-list">'+state.notices.map(n=>'<article class="post"><p>'+h(n.text)+'</p><p class="hint">'+h(formatDate(n.createdAt))+'</p>'+
+        (n.kind==='donation'?'<a class="text-button" href="#doacao/'+h(n.entityId)+'">Ver anúncio</a>':'')+
         (n.read?'':button('Marcar como lida','read',n.id))+'</article>').join('')+'</div>'+button('Marcar todas como lidas','read') :
       empty('Tudo em dia','Quando houver novidades, elas aparecem aqui.'));
   }
   if (action==='read') { await api('notifications/read','PUT',id?{id}:{}); return actionHandler({dataset:{action:'notifications'}}); }
-  if (action==='logout') { await api('logout','POST'); state.user=null; state.notices=[]; chooseRoute('inicio'); toast('Você saiu da conta.'); return; }
+  if (action==='logout') { await api('logout','POST'); state.user=null; state.notices=[]; delete state.filters.doacoes; chooseRoute('inicio'); toast('Você saiu da conta.'); return; }
   if (action==='new-club') return formDialog('Criar clube','club',field('Nome','name','required maxlength="90"')+field('Categoria','category','required maxlength="60"')+memo('Qual o propósito do clube?','description',true));
   if (action==='new-post') return formDialog(id?'Publicar no clube':'Criar publicação','post',
     (id?'':'<label class="field">Tema<select name="category" required>'+options(topics,'','Selecione um tema')+'</select></label>')+memo('Sua publicação')+imageField,'data-id="'+h(id||'')+'"');
@@ -315,6 +352,21 @@ async function submit(form) {
     await updateUser(); render(); toast('Perfil atualizado.'); return;
   }
   if (fd.has('photo')) data.photo=await readPhoto(fd.get('photo'));
+  if (kind==='donation') {
+    const result=await api(id?'donations/'+id:'donations',id?'PATCH':'POST',{...data,removePhoto:fd.has('removePhoto')});
+    modal.close();
+    if (id) await refresh();
+    else { state.filters.doacoes={scope:'mine'}; chooseRoute('doacao',result.id); }
+    toast(id?'Anúncio atualizado.':'Equipamento anunciado.'); return;
+  }
+  if (kind==='donation-interest'||kind==='donation-reserve'||kind==='donation-status') {
+    if (kind==='donation-interest') await api('donations/'+id+'/interest','POST',{note:data.note});
+    else await api('donations/'+id+'/status','PATCH',kind==='donation-reserve'?
+      {status:'reserved',recipientId:form.dataset.recipient}:{status:form.dataset.status});
+    modal.close(); await refresh();
+    toast(kind==='donation-interest'?'Interesse enviado.':kind==='donation-reserve'?'Equipamento reservado.':'Equipamento marcado como doado.');
+    return;
+  }
   if (kind==='club') {
     const club=await api('clubs','POST',data); modal.close(); await updateUser(); chooseRoute('clube',club.id); return;
   }
@@ -326,7 +378,7 @@ async function submit(form) {
     return;
   }
   if (kind==='delete') {
-    await api('account','DELETE',data); state.user=null; state.notices=[]; modal.close(); chooseRoute('inicio'); toast('Conta excluída.'); return;
+    await api('account','DELETE',data); state.user=null; state.notices=[]; delete state.filters.doacoes; modal.close(); chooseRoute('inicio'); toast('Conta excluída.'); return;
   }
   if (kind==='post') await api('posts','POST',{...data,kind:id?'club':'forum',clubId:id});
   if (kind==='comment') await api('posts/'+id+'/comments','POST',{body:data.body,parentId:parent||null});
@@ -357,9 +409,11 @@ document.addEventListener('submit',async event=>{
 let filterTimer;
 document.addEventListener('input',event=>{
   if (!event.target.form?.dataset.filter) return;
-  (state.filters[state.route]??={})[event.target.name]=event.target.value;
+  const filters=state.filters[state.route]??={};
+  filters[event.target.name]=event.target.value;
+  if (state.route==='doacoes') filters.page=1;
   clearTimeout(filterTimer);
-  if(state.route==='forum') filterTimer=setTimeout(()=>void refresh(),230);
+  if(state.route==='forum'||state.route==='doacoes') filterTimer=setTimeout(()=>void refresh(),230);
   else render();
 });
 document.querySelector('.skip').addEventListener('click',event=>{event.preventDefault();main.focus();});

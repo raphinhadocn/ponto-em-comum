@@ -2,6 +2,7 @@ import { authenticate, requireUser, register, login, logout, profile, privateUse
 import { RequestError, reject, payload, success, now, uid, id, flag, json, text, photo, run, row, rows, statement, authorColumns, author, mediaReference, blockedSql, sameOrigin } from './core.mjs';
 import { catalogo } from '../dist/catalogo.js';
 import { recursos } from '../dist/recursos.js';
+import { handleDonations } from './donations.mjs';
 
 const forumCategories = ['Convivência e amizades','Família','Escola e educação','Trabalho','Acessibilidade','Experiências pessoais','Esportes e lazer','Tecnologia assistiva','Dúvidas gerais'];
 const selectAuthor = authorColumns();
@@ -74,6 +75,7 @@ async function entry(db, request, url, env, user) {
   const parts = url.pathname.split('/').slice(2);
   const [area, key, action] = parts;
   const verb = request.method;
+  if (area === 'donations') return handleDonations(db, request, url, user, [key, action], notify);
   if (verb === 'GET' && area === 'me') return payload({ user: await privateUser(db, user), moderator: !!user && user.id === env.MODERATOR_USER_ID });
   if (verb === 'POST' && area === 'register') return register(db, request);
   if (verb === 'POST' && area === 'login') return login(db, request);

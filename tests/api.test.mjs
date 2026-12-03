@@ -4,6 +4,10 @@ import { handleApi } from '../worker/api.mjs';
 import { connect } from '../worker/sqlite.mjs';
 import { catalogo } from '../dist/catalogo.js';
 import { recursos } from '../dist/recursos.js';
+import { mkdtempSync, readFileSync, readdirSync, unlinkSync, rmdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 
 function client(env) {
   let session = '';
@@ -98,4 +102,77 @@ test('o catálogo local usa fontes públicas e os eventos apontam para locais co
     for (const item of entries) assert.equal(new URL(item.source).protocol,'https:');
   }
   for (const event of catalogo.events) if(event.placeId) assert.ok(catalogo.places.some(place=>place.id===event.placeId));
+});
+
+test('doação com busca, reserva concorrente e contato privado',async t=>{
+  const env={DB:connect(':memory:')}; t.after(()=>env.DB.close());
+  const owner=client(env), receiver=client(env), other=client(env), visitor=client(env);
+  await owner('register','POST',profile('anunciante'));
+  const recipient=(await receiver('register','POST',profile('solicitante'))).user;
+  const third=(await other('register','POST',profile('terceiro'))).user;
+  const data={title:'Bengala dobrável',category:'Muletas e bengalas',condition:'Com sinais de uso',neighborhood:'Ponte do Imaruim',
+    description:'Regulagem de altura e marcas de uso.',contact:'anunciante@example.test'};
+  assert.equal((await visitor('donations','POST',data)).status,401);
+  const item=(await owner('donations','POST',data)).id;
+  assert.ok(item);
+  assert.equal((await visitor('donations?q=dobravel')).donations[0].title,data.title);
+  assert.equal((await visitor('donations?q=%25')).donations.length,0);
+  assert.equal((await visitor('donations')).donations[0].contact,undefined);
+  const path='donations/'+item;
+  assert.equal((await visitor(path)).donation.contact,undefined);
+  assert.equal((await owner(path+'/interest','POST',{note:'Meu anúncio'})).status,403);
+  assert.equal((await receiver(path+'/interest','POST',{note:'Posso retirar durante a semana.'})).status,200);
+  assert.equal((await other(path+'/interest','POST',{note:''})).status,200);
+  assert.equal((await other(path+'/status','PATCH',{status:'donated'})).status,403);
+  assert.equal((await receiver(path)).donation.contact,undefined);
+  assert.equal((await owner(path)).donation.interests.length,2);
+  assert.equal((await owner('notifications')).notifications.length,2);
+  const reservation=await Promise.all([recipient.id,third.id].map(recipientId=>owner(path+'/status','PATCH',{status:'reserved',recipientId})));
+  assert.deepEqual(reservation.map(result=>result.status).sort(),[200,409]);
+  const chosen=reservation[0].status===200?receiver:other;
+  const notChosen=chosen===receiver?other:receiver;
+  assert.equal((await chosen(path)).donation.contact,data.contact);
+  assert.equal((await notChosen(path)).donation.contact,undefined);
+  assert.equal((await visitor(path)).donation.contact,undefined);
+  assert.equal((await chosen('donations?scope=interest')).donations[0].reservedForMe,true);
+  assert.equal((await chosen('notifications')).notifications[0].kind,'donation');
+  await chosen(path+'/interest','DELETE');
+  assert.equal((await visitor(path)).donation.status,'available');
+  assert.equal((await chosen(path)).donation.contact,undefined);
+  await owner(path+'/status','PATCH',{status:'reserved',recipientId:chosen===receiver?third.id:recipient.id});
+  assert.equal((await owner(path+'/status','PATCH',{status:'donated'})).status,200);
+  assert.equal((await notChosen(path)).donation.contact,undefined);
+  assert.equal((await visitor('donations?status=available')).donations.length,0);
+  assert.equal((await visitor('donations?status=donated')).donations[0].id,item);
+  assert.equal((await owner(path+'/status','PATCH',{status:'available'})).status,409);
+});
+
+test('migração preserva a base anterior e mantém anúncios editados após reiniciar',async t=>{
+  const directory=mkdtempSync(join(tmpdir(),'pertencer-doacoes-'));
+  const filename=join(directory,'before.sqlite');
+  const old=new DatabaseSync(filename);
+  old.exec(readFileSync(new URL('../worker/migrations/0001_init.sql',import.meta.url),'utf8'));
+  old.prepare("INSERT INTO auth_limits(scope,fingerprint,window,hits) VALUES('teste','registro-anterior',1,1)").run();
+  old.close();
+  let db;
+  t.after(()=>{
+    db?.close();
+    for (const file of readdirSync(directory)) unlinkSync(join(directory,file));
+    rmdirSync(directory);
+  });
+  db=connect(filename);
+  assert.ok(db.prepare("SELECT 1 FROM auth_limits WHERE fingerprint='registro-anterior'").first());
+  const owner=client({DB:db}), visitor=client({DB:db});
+  await owner('register','POST',profile('editora'));
+  const data={title:'Andador dobrável',category:'Andador',condition:'Bom estado',neighborhood:'Centro',
+    description:'Estrutura completa.',contact:'editora@example.test'};
+  const item=(await owner('donations','POST',data)).id;
+  assert.equal((await owner('donations/'+item,'PATCH',{...data,condition:'Precisa de reparo'})).status,200);
+  assert.equal((await visitor('donations/'+item)).donation.condition,'Precisa de reparo');
+  await owner('donations/'+item+'/status','PATCH',{status:'archived'});
+  assert.equal((await visitor('donations/'+item)).status,404);
+  assert.equal((await owner('donations?scope=mine&status=archived')).donations.length,1);
+  db.close(); db=null;
+  db=connect(filename);
+  assert.equal(db.prepare('SELECT condition FROM equipment_donations WHERE id=?').bind(item).first().condition,'Precisa de reparo');
 });

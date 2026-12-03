@@ -29,6 +29,10 @@ Para habilitar revisão humana, crie a conta adulta responsável e configure MOD
 
 As fichas informam fontes e data de consulta. Inscrições e candidaturas acontecem nos canais das organizações. A área de oportunidades apresenta canais de consulta. O mapa esquemático oferece rotas por endereço. As contas são restritas a maiores de 18 anos neste MVP. A Neura é uma ajuda ilustrada com orientações do aplicativo.
 
+## Doações de equipamentos
+
+A aba Doações permite anunciar equipamentos gratuitos com categoria, estado de conservação, bairro e foto opcional. Pessoas com conta podem enviar uma mensagem de interesse. Quem anunciou escolhe uma pessoa e reserva o equipamento. A pessoa escolhida vê o contato informado pelo anunciante enquanto a reserva está ativa. Depois da entrega, o anunciante marca o item como doado.
+
 ## Estrutura
 
 - dist contém o aplicativo web e os catálogos com fontes.

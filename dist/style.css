@@ -132,6 +132,16 @@ main:focus { outline: none; }
 .map-list { list-style: none; padding: 0; margin-block: .4rem; display: grid; gap: .4rem; }
 .map-list button { width: 100%; text-align: left; }
 .map-frame { width: 100%; min-height: 245px; border: 1px solid var(--line); border-radius: 16px; margin-block: .7rem; }
+.donation-card-top { display: flex; align-items: center; justify-content: space-between; gap: .4rem; width: 100%; flex-wrap: wrap; }
+.donation-card .community-photo { width: 100%; max-height: 175px; object-fit: contain; object-position: center; background: var(--paper); }
+.donation-status { font-size: .9rem; font-weight: 770; color: #184836; background: #d7f3e6; padding: .27rem .55rem; border-radius: 99px; }
+.donation-reserved { color: #624113; background: #fff0bc; }
+.donation-donated { color: #503074; background: #eee4ff; }
+.donation-archived { color: var(--muted); background: #f3eef5; }
+.donation-details,.donation-panel { display: grid; gap: .85rem; align-items: start; }
+.donation-panel .community-photo { width: 100%; max-height: 315px; }
+.donation-contact { display: grid; gap: .55rem; padding: .85rem; border-radius: 14px; background: var(--lilac); overflow-wrap: anywhere; }
+.donation-pagination { margin-block: 1rem; }
 .map-layout { display: grid; gap: 1rem; align-items: start; }
 .map-canvas { overflow: hidden; border-radius: .8rem; background: radial-gradient(ellipse at 90% 20%, #ccefe1 25%, #f1e5f8 27%, #f1e5f8 45%, #e0f0d4 47%); }
 .map-caption,.results-count { margin-bottom: .8rem; }
@@ -172,9 +182,10 @@ html.simple .hero { grid-template-columns: 1fr; }
   .quick-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .columns { grid-template-columns: .8fr 1.2fr; align-items: start; }
   .map-layout { grid-template-columns: .85fr 1.15fr; }
+  .donation-details { grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr); }
   .card-image { height: 111px; }
 }
-@media (min-width: 1130px) {
+@media (min-width: 1220px) {
   .header-inner { grid-template-columns: auto 1fr auto; gap: .9rem; }
   .mobile-toggle { display: none; }
   .navigation { display: flex; flex-wrap: nowrap; justify-content: center; grid-column: 2; grid-row: 1; padding: 0; }

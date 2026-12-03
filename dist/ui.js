@@ -62,6 +62,6 @@ export function formatDate(iso) {
 }
 
 export function photo(image, alt = 'Imagem compartilhada por membro da comunidade') {
-  return typeof image === 'string' && /^(?:data:image\/(?:jpeg|png|webp);base64,[a-z0-9+/=]+|\/api\/media\/(?:post|place|review)\/[a-z0-9_-]+)$/i.test(image) ?
+  return typeof image === 'string' && /^(?:data:image\/(?:jpeg|png|webp);base64,[a-z0-9+/=]+|\/api\/media\/(?:post|place|review)\/[a-z0-9_-]+|\/api\/donations\/[a-z0-9_-]+\/photo)$/i.test(image) ?
     '<img class="community-photo" src="' + h(image) + '" alt="' + h(alt) + '" loading="lazy">' : '';
 }
